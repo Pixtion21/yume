@@ -1,0 +1,13 @@
+node_modules/
+.env
+*.wav
+out/
+.env.*
+!.env.example
+dist/
+apps/desktop/src-tauri/target/
+*.log
+*.tmp.ts
+ttfa.txt
+.DS_Store
+Thumbs.db

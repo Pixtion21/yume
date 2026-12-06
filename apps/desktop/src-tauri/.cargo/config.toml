@@ -1,0 +1,4 @@
+# The project lives in a deeply nested folder; Rust build outputs would exceed
+# Windows' 260-character path limit (LNK1104). Build into a short path instead.
+[build]
+target-dir = "C:/Users/Tristan/AppData/Local/yume-target"
