@@ -3,6 +3,7 @@
   import { invoke } from "@tauri-apps/api/core";
   import { on, send, type ChatLine, type ConnectionState } from "../shared/events";
   import { HOTKEYS, loadSettings, normalizeProxyUrl, saveSettings, type Settings } from "../shared/settings";
+  import { applyTheme } from "../shared/theme";
 
   let lines = $state<ChatLine[]>([]);
   let status = $state<ConnectionState>("connecting");
@@ -20,6 +21,7 @@
   let proxyError = $state<string | null>(null);
   let autostart = $state(false);
   let settingsNote = $state<string | null>(null);
+  applyTheme(loadSettings().theme); // before first paint, to avoid a light flash
   let list: HTMLElement | undefined = $state();
 
   const busy = $derived(speaking || lines.some((l) => l.status === "streaming"));
@@ -89,6 +91,7 @@
 
   function applySettings(patch: Partial<Settings>) {
     settings = saveSettings({ ...settings, ...patch });
+    applyTheme(settings.theme);
     void send("settings:changed", settings);
   }
 
@@ -200,6 +203,16 @@
         </div>
       </div>
 
+      <div>
+        <label for="theme">Theme</label>
+        <select id="theme" value={settings.theme}
+          onchange={(e) => applySettings({ theme: (e.currentTarget as HTMLSelectElement).value as Settings["theme"] })}>
+          <option value="system">Match Windows</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+
       <label class="check"><input type="checkbox" checked={autostart} onchange={toggleAutostart} /> Start Yume when I sign in to Windows</label>
       {#if settingsNote}<p class="hint">{settingsNote}</p>{/if}
     </div>
@@ -250,42 +263,62 @@
 </main>
 
 <style>
-  .settings {
-    display: grid;
-    gap: 8px;
+  /* Theme: light by default; dark when <html data-theme="dark">. */
+  :global(:root) {
+    --bg: #f6f3fd;
+    --surface: #ffffff;
+    --surface-2: #fbfaff;
+    --border: #e6e0f5;
+    --input-border: #ddd5f0;
+    --text: #2d2742;
+    --muted: #7a7290;
+    --faint: #9a93ad;
+    --accent: #7c66c9;
+    --accent-strong: #7f6ad8;
+    --accent-soft: #efeaff;
+    --accent-soft-text: #5b4a99;
+    --ghost-text: #6a5aa6;
+    --disabled: #cfc6ea;
+    --focus: #b6a6ec;
+    --err: #c0392b;
+    --err-soft: #a0546b;
+    --streaming: #5d5577;
+    color-scheme: light;
   }
-  .settings .grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
+  :global(:root[data-theme="dark"]) {
+    --bg: #15131d;
+    --surface: #1e1b29;
+    --surface-2: #232031;
+    --border: #312c44;
+    --input-border: #3a3452;
+    --text: #e9e5f5;
+    --muted: #a49cbd;
+    --faint: #7d7596;
+    --accent: #8f7ae0;
+    --accent-strong: #9a86ea;
+    --accent-soft: #2c2642;
+    --accent-soft-text: #cbbffa;
+    --ghost-text: #b9aaf2;
+    --disabled: #3d3757;
+    --focus: #7f6ad8;
+    --err: #ff8a80;
+    --err-soft: #e5a0b5;
+    --streaming: #b6aed0;
+    color-scheme: dark;
   }
+
+  .settings { display: grid; gap: 8px; }
+  .settings .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .settings select,
-  .settings input[type="range"] {
-    width: 100%;
+  .settings input[type="range"] { width: 100%; }
+  .settings .check { display: flex; align-items: center; gap: 8px; font-weight: normal; }
+  .settings .val { float: right; font-weight: normal; color: var(--muted); }
+  select {
+    border: 1px solid var(--input-border); border-radius: 8px; padding: 6px 8px; font: inherit;
+    background: var(--surface-2); color: var(--text);
   }
-  .settings .check {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: normal;
-  }
-  .settings .val {
-    float: right;
-    font-weight: normal;
-    color: #7a7194;
-  }
-  .mic {
-    font-size: 18px;
-    padding: 0 12px;
-    background: #efeaff;
-    color: #5b4a99;
-    touch-action: none;
-  }
-  .mic.on {
-    background: #7f6ad8;
-    color: #fff;
-    animation: pulse 1.2s ease-in-out infinite;
-  }
+  .mic { font-size: 18px; padding: 0 12px; background: var(--accent-soft); color: var(--accent-soft-text); touch-action: none; }
+  .mic.on { background: var(--accent-strong); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
   @keyframes pulse {
     50% { box-shadow: 0 0 0 6px rgba(127, 106, 216, 0.25); }
   }
@@ -293,49 +326,52 @@
     margin: 0;
     height: 100%;
     font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-    background: #f6f3fd;
-    color: #2d2742;
+    background: var(--bg);
+    color: var(--text);
   }
   :global(#app) { height: 100%; }
   main { display: flex; flex-direction: column; height: 100%; }
   header {
     display: flex; justify-content: space-between; align-items: center;
-    padding: 14px 18px; border-bottom: 1px solid #e6e0f5; background: #fff;
+    padding: 14px 18px; border-bottom: 1px solid var(--border); background: var(--surface);
   }
   .who { display: flex; gap: 12px; align-items: center; }
   h1 { font-size: 16px; margin: 0; font-weight: 600; }
-  header p { margin: 2px 0 0; font-size: 12px; color: #7a7290; }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #f2b84b; }
   .dot.ready { background: #6cc890; }
   .dot.offline, .dot.needs-token { background: #e06c75; }
-  .card { margin: 12px 16px 0; padding: 12px 14px; background: #fff; border: 1px solid #e6e0f5; border-radius: 12px; }
+  .card { margin: 12px 16px 0; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
   .card label { font-weight: 600; font-size: 13px; }
-  .hint { font-size: 12px; color: #7a7290; margin: 4px 0 10px; }
+  .hint { font-size: 12px; color: var(--muted); margin: 4px 0 10px; }
   .row { display: flex; gap: 8px; }
   .row input { flex: 1; }
-  .err { color: #c0392b; font-size: 12px; margin: 6px 0 0; }
+  .err { color: var(--err); font-size: 12px; margin: 6px 0 0; }
   .log { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .empty { color: #9a93ad; text-align: center; margin-top: 40%; font-size: 14px; }
+  .empty { color: var(--faint); text-align: center; margin-top: 40%; font-size: 14px; }
   .msg { max-width: 82%; padding: 9px 13px; border-radius: 16px; line-height: 1.45; font-size: 14px; }
   .msg p { margin: 0; white-space: pre-wrap; }
-  .msg small { display: block; margin-top: 4px; font-size: 11px; color: #9a93ad; }
-  .user { align-self: flex-end; background: #7c66c9; color: #fff; border-bottom-right-radius: 5px; }
-  .assistant { align-self: flex-start; background: #fff; border: 1px solid #e6e0f5; border-bottom-left-radius: 5px; }
-  .assistant.error p { color: #a0546b; }
-  .assistant.streaming p { color: #5d5577; }
-  .composer { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid #e6e0f5; background: #fff; }
+  .msg small { display: block; margin-top: 4px; font-size: 11px; color: var(--faint); }
+  .user { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 5px; }
+  .assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 5px; }
+  .assistant.error p { color: var(--err-soft); }
+  .assistant.streaming p { color: var(--streaming); }
+  .composer { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--border); background: var(--surface); }
   textarea {
-    flex: 1; resize: none; border: 1px solid #ddd5f0; border-radius: 12px; padding: 9px 12px;
-    font: inherit; font-size: 14px; background: #fbfaff; color: inherit;
+    flex: 1; resize: none; border: 1px solid var(--input-border); border-radius: 12px; padding: 9px 12px;
+    font: inherit; font-size: 14px; background: var(--surface-2); color: inherit;
   }
-  textarea:focus, input:focus { outline: 2px solid #b6a6ec; outline-offset: 0; }
-  input { border: 1px solid #ddd5f0; border-radius: 8px; padding: 7px 10px; font: inherit; }
+  textarea::placeholder, input::placeholder { color: var(--faint); }
+  textarea:focus, input:focus, select:focus { outline: 2px solid var(--focus); outline-offset: 0; }
+  input { border: 1px solid var(--input-border); border-radius: 8px; padding: 7px 10px; font: inherit; background: var(--surface-2); color: var(--text); }
+  input[type="range"], input[type="checkbox"] { accent-color: var(--accent); padding: 0; border: 0; background: none; }
+  code { background: var(--accent-soft); color: var(--accent-soft-text); padding: 0 4px; border-radius: 4px; }
   button {
     border: 0; border-radius: 12px; padding: 0 18px; font: inherit; font-weight: 600;
-    background: #7c66c9; color: #fff; cursor: pointer;
+    background: var(--accent); color: #fff; cursor: pointer;
   }
-  button:disabled { background: #cfc6ea; cursor: default; }
-  button.stop { background: #e9e3f8; color: #5b4a99; }
-  button.ghost { background: transparent; color: #6a5aa6; padding: 6px 10px; }
+  button:disabled { background: var(--disabled); cursor: default; }
+  button.stop { background: var(--accent-soft); color: var(--accent-soft-text); }
+  button.ghost { background: transparent; color: var(--ghost-text); padding: 6px 10px; }
   .card button { padding: 7px 14px; border-radius: 8px; }
 </style>

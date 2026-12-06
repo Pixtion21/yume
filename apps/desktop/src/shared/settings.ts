@@ -3,6 +3,7 @@
  * The chat window edits them; the overlay applies them when "settings:changed" fires.
  */
 export type Sensitivity = "low" | "medium" | "high";
+export type Theme = "system" | "light" | "dark";
 
 export interface Settings {
   /** WebSocket URL of the proxy, e.g. wss://yume-proxy.onrender.com/v1/session */
@@ -13,6 +14,8 @@ export interface Settings {
   sensitivity: Sensitivity;
   /** Push-to-talk hotkey (Tauri accelerator syntax). */
   hotkey: string;
+  /** Chat window colours; "system" follows Windows' app mode. */
+  theme: Theme;
 }
 
 export const HOTKEYS = ["Ctrl+Shift+Space", "Ctrl+Alt+Space", "Ctrl+Shift+Y", "F8", "F9"] as const;
@@ -24,6 +27,7 @@ export const DEFAULTS: Settings = {
   volume: 1,
   sensitivity: "medium",
   hotkey: "Ctrl+Shift+Space",
+  theme: "system",
 };
 
 /** VAD loudness ratio over the noise floor for each sensitivity. */
@@ -69,5 +73,6 @@ function normalize(s: Settings): Settings {
     volume: Math.min(1, Math.max(0, Number(s.volume) || 0)),
     sensitivity: s.sensitivity in SENSITIVITY_RATIO ? s.sensitivity : DEFAULTS.sensitivity,
     hotkey: (HOTKEYS as readonly string[]).includes(s.hotkey) ? s.hotkey : DEFAULTS.hotkey,
+    theme: s.theme === "light" || s.theme === "dark" ? s.theme : "system",
   };
 }
