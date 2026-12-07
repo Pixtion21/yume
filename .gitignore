@@ -12,3 +12,7 @@ ttfa.txt
 .DS_Store
 Thumbs.db
 .claude/
+
+# Live2D files are downloaded at build time (license: no separate redistribution)
+apps/desktop/public/live2d/
+apps/desktop/public/models/

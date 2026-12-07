@@ -53,6 +53,10 @@ export class ProxySession {
     this.ws?.close(1000);
     this.ready = false;
 
+    if (!this.url) {
+      this.h.onState("needs-token", "Add your server address and client token in Settings.");
+      return;
+    }
     const token = await this.getToken();
     if (!token) {
       this.h.onState("needs-token");

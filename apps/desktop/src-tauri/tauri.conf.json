@@ -16,7 +16,7 @@
         "url": "overlay.html",
         "title": "Yume",
         "width": 300,
-        "height": 460,
+        "height": 570,
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
@@ -41,7 +41,7 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "script-src": "'self' 'wasm-unsafe-eval'",
+        "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob:",
         "connect-src": "'self' ipc: http://ipc.localhost ws://localhost:8787 ws://localhost:1420 wss:",

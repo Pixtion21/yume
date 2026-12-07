@@ -23,10 +23,7 @@
     "vite": "^8.4.1"
   },
   "dependencies": {
-    "@pixi/unsafe-eval": "^7.4.3",
     "@tauri-apps/api": "^2.13.0",
-    "@whisper/protocol": "^0.0.1",
-    "pixi-live2d-display-lipsyncpatch": "^0.5.0-ls-8",
-    "pixi.js": "^7.4.3"
+    "@whisper/protocol": "^0.0.1"
   }
 }

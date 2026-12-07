@@ -135,6 +135,11 @@ export class VoicePlayer {
     return bandLevel(this.specBuf, this.ctx.sampleRate, this.analyser.fftSize, 1500, 6000);
   }
 
+  /** True while voice audio is coming out (not idle or buffering). */
+  get isActive(): boolean {
+    return this.isPlaying;
+  }
+
   /**
    * Milliseconds of the current stream the listener has actually heard:
    * worklet position, extrapolated between reports, minus output latency

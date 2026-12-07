@@ -20,7 +20,12 @@ export interface Settings {
 
 export const HOTKEYS = ["Ctrl+Shift+Space", "Ctrl+Alt+Space", "Ctrl+Shift+Y", "F8", "F9"] as const;
 
-export const DEFAULT_PROXY_URL: string = import.meta.env?.VITE_PROXY_URL ?? "ws://localhost:8787/v1/session";
+/**
+ * Dev builds talk to a local proxy. Release builds ship with no server: each
+ * user points the app at their own (see docs/DEPLOY.md), unless the build sets VITE_PROXY_URL.
+ */
+export const DEFAULT_PROXY_URL: string =
+  import.meta.env?.VITE_PROXY_URL ?? (import.meta.env?.DEV ? "ws://localhost:8787/v1/session" : "");
 
 export const DEFAULTS: Settings = {
   proxyUrl: DEFAULT_PROXY_URL,
@@ -69,7 +74,7 @@ export function normalizeProxyUrl(input: string): string | null {
 
 function normalize(s: Settings): Settings {
   return {
-    proxyUrl: normalizeProxyUrl(s.proxyUrl) ?? DEFAULTS.proxyUrl,
+    proxyUrl: normalizeProxyUrl(s.proxyUrl) ?? DEFAULTS.proxyUrl, // "" = not set up yet
     volume: Math.min(1, Math.max(0, Number(s.volume) || 0)),
     sensitivity: s.sensitivity in SENSITIVITY_RATIO ? s.sensitivity : DEFAULTS.sensitivity,
     hotkey: (HOTKEYS as readonly string[]).includes(s.hotkey) ? s.hotkey : DEFAULTS.hotkey,
