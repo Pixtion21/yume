@@ -61,3 +61,22 @@ describe("normalizeProxyUrl", () => {
     assert.equal(normalizeProxyUrl("ftp://nope"), null);
   });
 });
+
+import { HOSTED_PROXY_URL, pickClientToken } from "../src/shared/settings";
+describe("pickClientToken", () => {
+  const builtIn = "built-in-token-0123456789";
+  it("prefers a token the user saved", () => {
+    assert.equal(pickClientToken("mine-0123456789abcdef", HOSTED_PROXY_URL, builtIn), "mine-0123456789abcdef");
+  });
+  it("uses the built-in token for the hosted server", () => {
+    assert.equal(pickClientToken(null, HOSTED_PROXY_URL, builtIn), builtIn);
+    assert.equal(pickClientToken(null, normalizeProxyUrl("yume-proxy.onrender.com")!, builtIn), builtIn);
+  });
+  it("never sends the built-in token to another server", () => {
+    assert.equal(pickClientToken(null, "wss://someone-else.example/v1/session", builtIn), null);
+    assert.equal(pickClientToken(null, "ws://localhost:8787/v1/session", builtIn), null);
+  });
+  it("needs a saved token when the build has none", () => {
+    assert.equal(pickClientToken(null, HOSTED_PROXY_URL, null), null);
+  });
+});

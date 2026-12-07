@@ -2,7 +2,7 @@
   import { onMount, tick } from "svelte";
   import { invoke } from "@tauri-apps/api/core";
   import { on, send, type ChatLine, type ConnectionState } from "../shared/events";
-  import { HOTKEYS, loadSettings, normalizeProxyUrl, saveSettings, type Settings } from "../shared/settings";
+  import { BUILT_IN_CLIENT_TOKEN, DEFAULT_PROXY_URL, HOSTED_PROXY_URL, HOTKEYS, loadSettings, normalizeProxyUrl, saveSettings, type Settings } from "../shared/settings";
   import { applyTheme } from "../shared/theme";
 
   let lines = $state<ChatLine[]>([]);
@@ -17,7 +17,8 @@
   let tokenError = $state<string | null>(null);
   let showSettings = $state(false);
   let settings = $state<Settings>(loadSettings());
-  let proxyDraft = $state(loadSettings().proxyUrl);
+  /** Empty while the built-in server is in use. */
+  let proxyDraft = $state(loadSettings().proxyUrl === DEFAULT_PROXY_URL ? "" : loadSettings().proxyUrl);
   let proxyError = $state<string | null>(null);
   let autostart = $state(false);
   let settingsNote = $state<string | null>(null);
@@ -97,13 +98,14 @@
 
   function saveProxy(e: SubmitEvent) {
     e.preventDefault();
-    const url = normalizeProxyUrl(proxyDraft);
+    // An empty field means "use the built-in server".
+    const url = proxyDraft.trim() ? normalizeProxyUrl(proxyDraft) : DEFAULT_PROXY_URL;
     if (!url) {
       proxyError = "Enter a ws:// or wss:// address (or just the host name).";
       return;
     }
     proxyError = null;
-    proxyDraft = url;
+    proxyDraft = url === DEFAULT_PROXY_URL ? "" : url;
     applySettings({ proxyUrl: url });
     settingsNote = "Connecting to the new server…";
   }
@@ -158,8 +160,13 @@
     <form class="card" onsubmit={saveToken}>
       <label for="token">Client token</label>
       <p class="hint">
-        Paste one of the <code>DEV_CLIENT_TOKENS</code> set on your server. It's stored in Windows
-        Credential Manager, not in a file.
+        {#if BUILT_IN_CLIENT_TOKEN && settings.proxyUrl === HOSTED_PROXY_URL && !needsToken}
+          Optional: Yume's server already works without one. Paste a token only if you were given
+          your own.
+        {:else}
+          Paste one of the <code>DEV_CLIENT_TOKENS</code> set on your server.
+        {/if}
+        It's stored in Windows Credential Manager, not in a file.
       </p>
       <div class="row">
         <input id="token" type="password" bind:value={tokenDraft} autocomplete="off" placeholder="Token" />
@@ -174,9 +181,12 @@
       <form onsubmit={saveProxy}>
         <label for="proxy">Server address</label>
         <div class="row">
-          <input id="proxy" bind:value={proxyDraft} autocomplete="off" spellcheck="false" placeholder="wss://your-proxy.onrender.com" />
-          <button type="submit" disabled={proxyDraft.trim() === settings.proxyUrl}>Use</button>
+          <input id="proxy" bind:value={proxyDraft} autocomplete="off" spellcheck="false" placeholder="Built-in server" />
+          <button type="submit" disabled={(proxyDraft.trim() || DEFAULT_PROXY_URL) === settings.proxyUrl}>Use</button>
         </div>
+        {#if settings.proxyUrl !== DEFAULT_PROXY_URL}
+          <p class="hint">Using your own server. Clear the field and press Use to go back to Yume's server.</p>
+        {/if}
         {#if proxyError}<p class="err">{proxyError}</p>{/if}
       </form>
 
@@ -225,10 +235,11 @@
         <p>
           <strong>What leaves this PC.</strong> Your typed messages, your voice (only while
           push-to-talk is held, or after hands-free mode hears you speak) and the recent
-          conversation go to the server address above.
+          conversation go to Yume's server (run by Yume's developer and hosted on Render), or to
+          your own server if you set one above.
         </p>
         <p>
-          <strong>Who processes it.</strong> That server sends your words to Groq to understand
+          <strong>Who processes it.</strong> The server sends your words to Groq to understand
           your speech and write a reply, and sends Yume's reply text to ElevenLabs to turn it into
           her voice. Their privacy policies apply: groq.com/privacy-policy and
           elevenlabs.io/privacy-policy.

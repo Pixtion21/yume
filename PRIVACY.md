@@ -4,14 +4,19 @@ _Effective December 6, 2026_
 
 Yume is a desktop companion app for Windows. This policy explains what information the app
 handles, where it goes, and what is kept. In short: Yume only sends what you say to it, only
-to the server you choose, and does not keep your conversations.
+to Yume's server (or your own, if you choose one), and does not keep your conversations.
 
 ## Who runs what
 
-Yume has no central server run by its authors. The app talks to a **Yume server** (also
-called the proxy) that someone runs with their own Groq and ElevenLabs accounts: you, or a
-person who gave you a server address and client token. Whoever runs that server is
-responsible for it. This policy describes how the software behaves when used as shipped.
+The app talks to a **Yume server** (also called the proxy), which holds the Groq and
+ElevenLabs accounts that power Yume's replies and voice:
+
+- **By default**, Yume's own server at `yume-proxy.onrender.com`, run by Yume's developer
+  and hosted on [Render](https://render.com).
+- **Optionally**, a server you run yourself (see [docs/DEPLOY.md](docs/DEPLOY.md)) and enter
+  in Settings. Whoever runs that server is responsible for it.
+
+Both run the same software, so this policy describes either one.
 
 ## What the app collects
 
@@ -29,7 +34,8 @@ identifiers. It contains no analytics, tracking or advertising.
 ## Where it goes and why
 
 1. The app sends your messages, voice recordings and recent conversation to the **Yume
-   server** set in Settings, over an encrypted connection (wss://) when the address uses it.
+   server**, over an encrypted connection (wss://). Yume's own server always uses one; a
+   server you set yourself uses one if its address starts with wss://.
 2. The server sends:
    - your voice recordings to **Groq** to turn them into text (Whisper speech recognition);
    - your messages and recent conversation to **Groq** to write Yume's reply (or to
@@ -56,7 +62,7 @@ for advertising.
   events such as connection times, how long speech recognition took and how much audio was
   processed, and error messages. API keys are removed from logs. The server also keeps your
   IP address in memory to limit how many connections one address can open. The company
-  hosting the server (for example Render) may keep its own access logs.
+  hosting the server (Render, for Yume's own server) may keep its own access logs.
 - **At Groq, ElevenLabs and Anthropic:** as described in their policies linked above.
 
 ## Your choices
@@ -67,7 +73,7 @@ for advertising.
 - Delete the client token in Windows Credential Manager (Windows Credentials, entry
   `dev.whisper.yume`). Settings are kept in `%LOCALAPPDATA%\dev.whisper.yume`; deleting that
   folder resets them.
-- Ask whoever runs your Yume server about any data its hosting provider keeps.
+- Ask Yume's developer (or whoever runs your own server) about data its host keeps.
 
 ## Children
 
@@ -76,8 +82,9 @@ from them.
 
 ## Security
 
-The app never holds Groq, ElevenLabs or Anthropic API keys; they stay on the server. The
-client token is kept in Windows Credential Manager rather than in a file. No method of
+The app never holds Groq, ElevenLabs or Anthropic API keys; they stay on the server. A
+client token you enter is kept in Windows Credential Manager rather than in a file; release
+builds also carry a shared token that only works with Yume's own server. No method of
 sending data over the internet is completely secure, so avoid telling Yume anything you
 would not want a third-party service to process.
 
@@ -93,5 +100,5 @@ a new effective date at the top.
 
 ## Contact
 
-For questions about the app, contact the project maintainer through the project's
-repository. For questions about a particular Yume server, contact the person who runs it.
+For questions about the app or Yume's own server, contact Yume's developer through the
+project's repository. For a server someone else runs, contact the person who runs it.

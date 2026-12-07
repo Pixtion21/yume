@@ -5,7 +5,7 @@ import { ProxySession } from "../net/session";
 import { on, send, type ChatLine, type ConnectionState } from "../shared/events";
 import { SpeechTimeline } from "./speech-timeline";
 import { VoiceInput } from "../voice/voice-input";
-import { loadSettings, SENSITIVITY_RATIO, type Settings } from "../shared/settings";
+import { loadSettings, pickClientToken, SENSITIVITY_RATIO, type Settings } from "../shared/settings";
 
 const HISTORY_LINES = 20;
 
@@ -26,7 +26,8 @@ export class Conversation {
   timeline = new SpeechTimeline(AUDIO_SAMPLE_RATE);
 
   private constructor(readonly player: VoicePlayer) {
-    this.session = new ProxySession(loadSettings().proxyUrl, () => invoke<string | null>("get_client_token"), {
+    const getToken = async () => pickClientToken(await invoke<string | null>("get_client_token"), loadSettings().proxyUrl);
+    this.session = new ProxySession(loadSettings().proxyUrl, getToken, {
       onState: (state, detail) => this.setState(state, detail),
       onMessage: (msg) => this.onMessage(msg),
       onAudio: (turnId, seq, pcm) => {

@@ -22,9 +22,27 @@ app keeps no provider keys at all: only a client token, in Windows Credential Ma
    `ELEVENLABS_VOICE_ID`, `DEV_CLIENT_TOKENS`. Type them into Render's form only.
 4. **Wait for the first deploy**, then open `https://<your-service>.onrender.com/healthz`.
    It should show `{"ok":true,"pipeline":"live"}`.
-5. **Point the app at it.** In Yume's chat window: *Settings* → *Server address* →
-   `yume-proxy.onrender.com` (or your service's host) → *Use*. Then paste the cloud
-   client token into *Client token*.
+5. **Point the app at it.** Release builds use `yume-proxy.onrender.com` automatically
+   (`HOSTED_PROXY_URL` in `apps/desktop/src/shared/settings.ts`). If your service has a
+   different host, change that constant before building, or enter the host in Yume's
+   *Settings* → *Server address* → *Use*. Then paste the cloud client token into
+   *Client token*, or build one in (next section).
+
+## Built-in client token (no setup for users)
+
+Release builds can carry a client token, so the installed app works with
+`yume-proxy.onrender.com` straight away.
+
+1. Put a dedicated token (16+ characters) in `apps/desktop/.env.production.local`:
+   `VITE_CLIENT_TOKEN=...`. Git ignores this file; never commit it.
+2. In Render → *Environment*, add the same value to `DEV_CLIENT_TOKENS`, after your own
+   token and a comma: `your-token,the-app-token`. The service restarts with it.
+3. Build the installer: `npm run build -w apps/desktop`.
+
+The app uses the built-in token only with the hosted server, and only when no token is
+saved in Settings. **Anyone with the installer can extract it**, so treat it as public:
+everyone using it shares one rate limit (`TURNS_PER_MINUTE`), and if it's abused, remove it
+from `DEV_CLIENT_TOKENS` (your own token keeps working) and build with a new one.
 
 ## Good to know
 
@@ -35,8 +53,9 @@ app keeps no provider keys at all: only a client token, in Windows Credential Ma
 - **Logs** (Render dashboard → *Logs*) contain timings and counts only, never what you say,
   and provider keys are redacted even inside error messages.
 - **Rotating a key:** change it in Render → *Environment*; the service restarts with it.
-- **Local development still works:** leave the server address at `ws://localhost:8787/v1/session`
-  and run the proxy from a terminal as before.
+- **Local development still works:** dev builds use `ws://localhost:8787/v1/session`
+  automatically (the cloud proxy only accepts the installed app); run the proxy from a
+  terminal as before.
 
 ## Building the image yourself (optional)
 

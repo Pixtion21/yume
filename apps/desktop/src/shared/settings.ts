@@ -20,12 +20,38 @@ export interface Settings {
 
 export const HOTKEYS = ["Ctrl+Shift+Space", "Ctrl+Alt+Space", "Ctrl+Shift+Y", "F8", "F9"] as const;
 
+/** Yume's hosted server, built into release builds. */
+export const HOSTED_PROXY_URL = "wss://yume-proxy.onrender.com/v1/session";
+
 /**
- * Dev builds talk to a local proxy. Release builds ship with no server: each
- * user points the app at their own (see docs/DEPLOY.md), unless the build sets VITE_PROXY_URL.
+ * Release builds use the hosted server; dev builds use a local proxy (the hosted
+ * one only accepts the installed app). A build can override both with
+ * VITE_PROXY_URL, and users can set their own server in Settings (docs/DEPLOY.md).
  */
 export const DEFAULT_PROXY_URL: string =
-  import.meta.env?.VITE_PROXY_URL ?? (import.meta.env?.DEV ? "ws://localhost:8787/v1/session" : "");
+  import.meta.env?.VITE_PROXY_URL ?? (import.meta.env?.DEV ? "ws://localhost:8787/v1/session" : HOSTED_PROXY_URL);
+
+/**
+ * Client token for the hosted server, built into release builds from VITE_CLIENT_TOKEN
+ * (apps/desktop/.env.production.local, never committed). Not a secret once shipped:
+ * anyone with the installer can extract it, so it gets its own entry in the server's
+ * DEV_CLIENT_TOKENS and can be revoked on its own.
+ */
+export const BUILT_IN_CLIENT_TOKEN: string | null =
+  (import.meta.env?.VITE_CLIENT_TOKEN as string | undefined)?.trim() || null;
+
+/**
+ * Token to present to `proxyUrl`: one the user saved wins; otherwise the built-in
+ * token, but only for the hosted server it was made for.
+ */
+export function pickClientToken(
+  saved: string | null,
+  proxyUrl: string,
+  builtIn: string | null = BUILT_IN_CLIENT_TOKEN,
+): string | null {
+  if (saved) return saved;
+  return proxyUrl === HOSTED_PROXY_URL ? builtIn : null;
+}
 
 export const DEFAULTS: Settings = {
   proxyUrl: DEFAULT_PROXY_URL,
@@ -74,7 +100,7 @@ export function normalizeProxyUrl(input: string): string | null {
 
 function normalize(s: Settings): Settings {
   return {
-    proxyUrl: normalizeProxyUrl(s.proxyUrl) ?? DEFAULTS.proxyUrl, // "" = not set up yet
+    proxyUrl: normalizeProxyUrl(s.proxyUrl) ?? DEFAULTS.proxyUrl, // empty = the built-in server
     volume: Math.min(1, Math.max(0, Number(s.volume) || 0)),
     sensitivity: s.sensitivity in SENSITIVITY_RATIO ? s.sensitivity : DEFAULTS.sensitivity,
     hotkey: (HOTKEYS as readonly string[]).includes(s.hotkey) ? s.hotkey : DEFAULTS.hotkey,

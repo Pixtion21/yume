@@ -11,20 +11,22 @@ corner of your screen and talks with you in a gentle, whispered voice.
 ## How it fits together
 
 ```
-Yume app (Windows)  ──WebSocket──▶  your proxy  ──▶  Groq (speech-to-text, replies)
-  avatar, audio, mic                (holds keys)  ──▶  ElevenLabs (voice)
+Yume app (Windows)  ──WebSocket──▶  Yume server  ──▶  Groq (speech-to-text, replies)
+  avatar, audio, mic                (holds keys)   ──▶  ElevenLabs (voice)
 ```
 
-The app never holds provider API keys. You run a small proxy (free on Render, or on
-your own PC) with your own Groq and ElevenLabs keys, then point the app at it.
+The app never holds provider API keys. They live on a small proxy server. Release builds
+connect to Yume's server at `yume-proxy.onrender.com` out of the box; you can also run
+your own (free on Render, or on your own PC) and enter it in Settings.
 
 ## Get started
 
-1. **Deploy the proxy:** follow [docs/DEPLOY.md](docs/DEPLOY.md) (free Render plan).
-   You'll need free accounts at [Groq](https://console.groq.com) and
-   [ElevenLabs](https://elevenlabs.io).
-2. **Install the app** from the [Releases](../../releases) page.
-3. In the app: **Settings → Server address** (your proxy) and **Client token**.
+1. **Install the app** from the [Releases](../../releases) page.
+2. Open Yume. The server address and a client token are built in, so there is nothing to set up.
+
+To run your own server instead, follow [docs/DEPLOY.md](docs/DEPLOY.md) (free Render plan;
+you'll need free accounts at [Groq](https://console.groq.com) and
+[ElevenLabs](https://elevenlabs.io)), then enter its address in **Settings → Server address**.
 
 ## Build from source
 
