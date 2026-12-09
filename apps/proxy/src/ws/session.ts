@@ -7,6 +7,7 @@ import {
   MIC_SAMPLE_RATE,
   PROTOCOL_VERSION,
   type HistoryMessage,
+  type MoodInput,
 } from "@whisper/protocol";
 import type { SttProvider } from "../stt/provider";
 import { pcmRms } from "../stt/provider";
@@ -91,11 +92,11 @@ export class ClientSession {
     if (msg.type === "voice_end") {
       const voice = this.voice?.turnId === msg.turnId ? this.voice : null;
       this.voice = null;
-      void this.voiceTurn(msg.turnId, voice ? Buffer.concat(voice.chunks) : Buffer.alloc(0), msg.history);
+      void this.voiceTurn(msg.turnId, voice ? Buffer.concat(voice.chunks) : Buffer.alloc(0), msg.history, msg.mood);
       return;
     }
 
-    this.startTurn(msg.turnId, msg.text, msg.history);
+    this.startTurn(msg.turnId, msg.text, msg.history, msg.mood);
   }
 
   /** Rate limit + barge-in shared by typed and spoken turns. */
@@ -116,7 +117,7 @@ export class ClientSession {
     return true;
   }
 
-  private async voiceTurn(turnId: number, pcm: Buffer, history: HistoryMessage[]): Promise<void> {
+  private async voiceTurn(turnId: number, pcm: Buffer, history: HistoryMessage[], mood?: MoodInput): Promise<void> {
     // Too short or near-silent: don't spend an STT call (and avoid Whisper hallucinating).
     if (pcm.byteLength < MIC_SAMPLE_RATE * 2 * 0.25 || pcmRms(pcm) < 0.002) {
       this.deps.sink.json({ type: "transcript", turnId, text: "" });
@@ -129,7 +130,7 @@ export class ClientSession {
       if (abort.signal.aborted) return;
       this.deps.log("stt", { clientId: this.clientId, turnId, sttMs: ms, audioMs: Math.round((pcm.byteLength / 2 / MIC_SAMPLE_RATE) * 1000), chars: text.length });
       this.deps.sink.json({ type: "transcript", turnId, text });
-      if (text) this.startTurn(turnId, text.slice(0, 2_000), history);
+      if (text) this.startTurn(turnId, text.slice(0, 2_000), history, mood);
     } catch (err) {
       if (abort.signal.aborted) return;
       this.deps.log("stt_error", { clientId: this.clientId, turnId, message: err instanceof Error ? err.message : String(err) });
@@ -139,7 +140,7 @@ export class ClientSession {
     }
   }
 
-  private startTurn(turnId: number, text: string, history: HistoryMessage[]): void {
+  private startTurn(turnId: number, text: string, history: HistoryMessage[], mood?: MoodInput): void {
     const msg = { turnId };
     const turn = new Turn(msg.turnId, {
       llm: this.deps.llm,
@@ -148,7 +149,7 @@ export class ClientSession {
       log: (e, d) => this.deps.log(e, { clientId: this.clientId, ...d }),
     });
     this.turn = turn;
-    turn.run({ text, history }).catch((err: unknown) => {
+    turn.run({ text, history, mood }).catch((err: unknown) => {
       this.deps.log("turn_crash", { turnId: msg.turnId, message: err instanceof Error ? err.message : String(err) });
       if (!turn.isFinished) turn.cancel();
     });

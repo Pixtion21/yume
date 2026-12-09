@@ -1,9 +1,12 @@
+import { isMood } from "@whisper/protocol";
+
 /**
  * Streaming parser for the persona's inline control tags.
  *
  *   <expr:smile>   -> avatar expression event
  *   <pause:short>  -> a breath/pause in speech (short | long)
  *   <ear:right>    -> whisper into one ear (left | right) or both, sent as expression "ear_right"
+ *   <mood:happy>   -> her lasting mood changes, sent as expression "mood_happy" (unknown moods dropped)
  *
  * Tags can be split across LLM deltas, so a partial "<..." is held until it
  * closes. Any other tag-like text ("<b>", "</i>") is dropped so it is never
@@ -15,10 +18,11 @@ export type ParsedEvent =
   | { type: "pause"; length: "short" | "long" };
 
 const MAX_TAG_LEN = 32;
-const CONTROL_TAG = /^<(expr|pause|ear):([a-z_]{1,24})>$/;
-const ANY_TAG = /^<\/?[a-z][^<>]*>$/i;
+const CONTROL_TAG = /^<(expr|pause|ear|mood):([a-z_]{1,24})>$/;
+/** Markup ("<b>", "</i>") or a model control token ("<|eot|>", "<|end|>"): never spoken. */
+const ANY_TAG = /^<(?:\/?[a-z][^<>]*|\|[^<>]*\|)>$/i;
 /** "<", "<ex", "<expr:", "<pause:lo", "<ear:ri" ... */
-const PARTIAL_CONTROL_TAG = /^<(?:e(?:x(?:p(?:r)?)?|a(?:r)?)?|p(?:a(?:u(?:s(?:e)?)?)?)?)?(?:(?<=expr|pause|ear):[a-z_]*)?$/;
+const PARTIAL_CONTROL_TAG = /^<(?:e(?:x(?:p(?:r)?)?|a(?:r)?)?|p(?:a(?:u(?:s(?:e)?)?)?)?|m(?:o(?:o(?:d)?)?)?)?(?:(?<=expr|pause|ear|mood):[a-z_]*)?$/;
 
 export class TagParser {
   private pending = "";
@@ -80,6 +84,7 @@ function parseTag(tag: string): ParsedEvent | null {
   if (!m) return null;
   const [, kind, value] = m;
   if (kind === "expr") return { type: "expression", name: value! };
+  if (kind === "mood") return isMood(value!) ? { type: "expression", name: `mood_${value}` } : null;
   if (kind === "ear") return value === "left" || value === "right" || value === "both" ? { type: "expression", name: `ear_${value}` } : null;
   if (value === "short" || value === "long") return { type: "pause", length: value };
   return null;

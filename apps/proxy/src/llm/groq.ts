@@ -1,4 +1,4 @@
-import { buildMessages, type LlmHandle, type LlmProvider, type LlmRequest, type LlmResult } from "./provider";
+import { buildMessages, moodLine, type LlmHandle, type LlmProvider, type LlmRequest, type LlmResult } from "./provider";
 
 export interface GroqLlmConfig {
   apiKey: string;
@@ -55,7 +55,7 @@ export class GroqLlm implements LlmProvider {
           max_completion_tokens: this.cfg.maxTokens,
           temperature: this.cfg.temperature,
           ...(this.cfg.reasoningEffort ? { reasoning_effort: this.cfg.reasoningEffort } : {}),
-          messages: [{ role: "system", content: this.cfg.systemPrompt }, ...buildMessages(req)],
+          messages: [{ role: "system", content: systemFor(this.cfg.systemPrompt, req) }, ...buildMessages(req)],
         }),
       });
 
@@ -116,4 +116,11 @@ export async function* sseData(body: ReadableStream<Uint8Array>): AsyncGenerator
     }
   }
   if (buf.startsWith("data:")) yield buf.slice(5).trimStart();
+}
+
+function systemFor(prompt: string, req: LlmRequest): string {
+  const line = moodLine(req.mood);
+  return line ? `${prompt}
+
+${line}` : prompt;
 }

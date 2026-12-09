@@ -1,6 +1,7 @@
 import WebSocket from "ws";
 import type { Alignment } from "@whisper/protocol";
-import type { TtsCallbacks, TtsProvider, TtsSession } from "./provider";
+import type { TtsCallbacks, TtsOpenOptions, TtsProvider, TtsSession } from "./provider";
+import { voiceSettingsFor } from "./mood-voice";
 
 export interface ElevenLabsConfig {
   apiKey: string;
@@ -49,7 +50,7 @@ export class ElevenLabsTts implements TtsProvider {
     return this.cfg.sampleRate;
   }
 
-  open(cb: TtsCallbacks): TtsSession {
+  open(cb: TtsCallbacks, opts: TtsOpenOptions = {}): TtsSession {
     const { cfg } = this;
     const params = new URLSearchParams({
       model_id: cfg.modelId,
@@ -82,10 +83,11 @@ export class ElevenLabsTts implements TtsProvider {
       ws.terminate();
     };
 
-    // Initial message: a single space opens the stream and carries the voice settings.
+    // Initial message: a single space opens the stream and carries the voice settings
+    // (shifted toward her mood at the start of the turn).
     sendRaw({
       text: " ",
-      voice_settings: cfg.voiceSettings,
+      voice_settings: voiceSettingsFor(cfg.voiceSettings, opts.mood),
       generation_config: { chunk_length_schedule: cfg.chunkLengthSchedule },
     });
 

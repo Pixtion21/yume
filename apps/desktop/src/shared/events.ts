@@ -8,6 +8,7 @@
 import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { TurnEndReason, TurnTimings } from "@whisper/protocol";
 import type { Settings } from "./settings";
+import type { MoodName } from "./mood";
 
 export type ConnectionState = "connecting" | "ready" | "offline" | "needs-token";
 
@@ -35,6 +36,8 @@ export interface AppEvents {
   /** Microphone is capturing a voice message (push-to-talk held, or hands-free heard speech). */
   "session:listening": { listening: boolean; handsFree: boolean };
   "session:speaking": { speaking: boolean };
+  /** Yume's lasting mood changed (or faded). intensity 0..1; 0 when calm. */
+  "session:mood": { name: MoodName; intensity: number };
   // tray (Rust) -> overlay
   "tray:mute": boolean;
   "tray:handsfree": boolean;

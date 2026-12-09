@@ -5,6 +5,7 @@
   import { BUILT_IN_CLIENT_TOKEN, DEFAULT_PROXY_URL, HOSTED_PROXY_URL, HOTKEYS, loadSettings, normalizeProxyUrl, saveSettings, type Settings } from "../shared/settings";
   import { applyTheme } from "../shared/theme";
   import { MOBILE } from "../shared/platform";
+  import { MOOD_LABEL, type MoodName } from "../shared/mood";
 
   let lines = $state<ChatLine[]>([]);
   let status = $state<ConnectionState>("connecting");
@@ -25,6 +26,7 @@
   let settingsNote = $state<string | null>(null);
   /** Phones have no tray menu, so hands-free is switched on here. */
   let handsFreeOn = $state(false);
+  let mood = $state<{ name: MoodName; intensity: number }>({ name: "calm", intensity: 0 });
   const device = MOBILE ? "phone" : "PC";
   applyTheme(loadSettings().theme); // before first paint, to avoid a light flash
   let list: HTMLElement | undefined = $state();
@@ -49,6 +51,7 @@
         void scrollDown();
       }),
       on("session:speaking", (s) => (speaking = s.speaking)),
+      on("session:mood", (m) => (mood = m)),
       on("session:listening", (s) => {
         listening = s.listening;
         handsFree = s.handsFree;
@@ -156,7 +159,16 @@
     <div class="who">
       <span class="dot {status}"></span>
       <div>
-        <h1>Yume</h1>
+        <h1>
+          Yume
+          {#if mood.name !== "calm"}
+            <span
+              class="mood {mood.name}"
+              style:opacity={0.55 + mood.intensity * 0.45}
+              title="Yume's mood. It fades back to calm over time."
+            ><span class="mood-dot" aria-hidden="true"></span>{MOOD_LABEL[mood.name]}</span>
+          {/if}
+        </h1>
         <p>{listening ? "Listening…" : speaking ? "Speaking…" : handsFree && status === "ready" ? "Listening for your voice" : statusLabel[status]}{statusDetail && status !== "ready" ? ` · ${statusDetail}` : ""}</p>
       </div>
     </div>
@@ -393,6 +405,27 @@
   .who { display: flex; gap: 12px; align-items: center; }
   h1 { font-size: 16px; margin: 0; font-weight: 600; }
   header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  h1 { display: flex; align-items: center; gap: 8px; }
+  .mood {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 600; line-height: 1;
+    padding: 3px 8px 3px 6px; border-radius: 999px;
+    background: color-mix(in srgb, var(--mood) 16%, transparent); color: var(--mood);
+    transition: opacity 1s ease;
+  }
+  .mood-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mood); }
+  .mood.happy { --mood: #d98a1f; }
+  .mood.excited { --mood: #d9558f; }
+  .mood.sad { --mood: #4f7fc9; }
+  .mood.sleepy { --mood: #7d74b8; }
+  .mood.shy { --mood: #d1637a; }
+  .mood.worried { --mood: #3f9a8f; }
+  :global(:root[data-theme="dark"]) .mood.happy { --mood: #f2b75a; }
+  :global(:root[data-theme="dark"]) .mood.excited { --mood: #f08ab6; }
+  :global(:root[data-theme="dark"]) .mood.sad { --mood: #8fb3ee; }
+  :global(:root[data-theme="dark"]) .mood.sleepy { --mood: #b2a9e6; }
+  :global(:root[data-theme="dark"]) .mood.shy { --mood: #f09aab; }
+  :global(:root[data-theme="dark"]) .mood.worried { --mood: #7fd0c4; }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #f2b84b; }
   .dot.ready { background: #6cc890; }
   .dot.offline, .dot.needs-token { background: #e06c75; }

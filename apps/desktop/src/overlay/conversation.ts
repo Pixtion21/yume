@@ -7,6 +7,7 @@ import { SpeechTimeline } from "./speech-timeline";
 import { VoiceInput } from "../voice/voice-input";
 import { loadSettings, pickClientToken, SENSITIVITY_RATIO, type Settings } from "../shared/settings";
 import { MOBILE } from "../shared/platform";
+import { decay, isMood, loadMood, moodInput, saveMood, setMood, type MoodName, type MoodState } from "../shared/mood";
 
 const HISTORY_LINES = 20;
 
@@ -21,6 +22,9 @@ export class Conversation {
   private state: ConnectionState = "connecting";
   private stateDetail: string | undefined;
   private speaking = false;
+  private moodState: MoodState = loadMood(Date.now());
+  /** Last mood broadcast, to skip no-op updates while it fades. */
+  private moodSent = "";
   readonly session: ProxySession;
   voice!: VoiceInput;
   /** Timing for the reply currently being heard (visemes + expressions). */
@@ -48,6 +52,8 @@ export class Conversation {
         this.setSpeaking(true);
       } else if (e === "drained" || e === "stopped") {
         this.setSpeaking(false);
+        // She finished the reply: a mood change the audio clock never reached still happened.
+        if (e === "drained") for (const name of this.timeline.flushExpressions()) this.applyTimed(name);
       }
     });
   }
@@ -81,6 +87,10 @@ export class Conversation {
     apply(loadSettings());
     await on("settings:changed", apply);
 
+    c.broadcastMood();
+    // Fade over time; re-check once a minute.
+    setInterval(() => c.refreshMood(), 60_000);
+
     await c.session.connect();
     return c;
   }
@@ -95,7 +105,7 @@ export class Conversation {
     this.stop(); // barge-in: a new message interrupts the old reply (or its still-playing tail)
 
     const history = this.history();
-    const turnId = this.session.say(text, history);
+    const turnId = this.session.say(text, history, moodInput(this.mood));
     if (turnId === null) {
       this.addLine({ turnId: -Date.now(), role: "assistant", text: "I can't reach the proxy right now.", status: "error" });
       return;
@@ -128,7 +138,7 @@ export class Conversation {
     if (turnId !== this.currentTurn) return;
     this.sentAt.set(turnId, performance.now());
     this.patchLine(turnId, { status: "transcribing" }, "user");
-    this.session.voiceEnd(turnId, this.history());
+    this.session.voiceEnd(turnId, this.history(), moodInput(this.mood));
   }
 
   /** Throw away a voice message (too short, or released by accident). */
@@ -137,6 +147,40 @@ export class Conversation {
     this.session.cancel(turnId);
     this.currentTurn = null;
     this.removeTurn(turnId);
+  }
+
+  /** Her mood right now (faded to the current time). */
+  get mood(): MoodState {
+    return decay(this.moodState, Date.now());
+  }
+
+  setMood(name: MoodName): void {
+    this.moodState = setMood(name, Date.now());
+    saveMood(this.moodState);
+    this.broadcastMood();
+  }
+
+  /** A timed avatar event that isn't a facial expression: mood changes. Returns true if handled. */
+  applyTimed(name: string): boolean {
+    if (!name.startsWith("mood_")) return false;
+    const mood = name.slice(5);
+    if (isMood(mood)) this.setMood(mood);
+    return true;
+  }
+
+  private refreshMood(): void {
+    this.moodState = this.mood;
+    saveMood(this.moodState);
+    this.broadcastMood();
+  }
+
+  private broadcastMood(force = false): void {
+    const m = this.mood;
+    // Intensity in 5% steps is plenty for the face, voice and chat.
+    const key = `${m.name}:${Math.round(m.intensity * 20)}`;
+    if (!force && key === this.moodSent) return;
+    this.moodSent = key;
+    void send("session:mood", { name: m.name, intensity: m.intensity });
   }
 
   stop(): void {
@@ -149,7 +193,8 @@ export class Conversation {
     switch (msg.type) {
       case "text_delta": {
         const line = this.assistantLine(msg.turnId);
-        if (line) this.patchLine(msg.turnId, { text: line.text + msg.text });
+        // A tag at the very start ("<mood:happy> That's…") leaves a leading space.
+        if (line) this.patchLine(msg.turnId, { text: line.text ? line.text + msg.text : msg.text.trimStart() });
         break;
       }
       case "transcript":
@@ -241,6 +286,7 @@ export class Conversation {
     void send("session:status", { state: this.state, detail: this.stateDetail });
     void send("session:transcript", { lines: this.lines });
     void send("session:speaking", { speaking: this.speaking });
+    this.broadcastMood(true);
   }
 }
 

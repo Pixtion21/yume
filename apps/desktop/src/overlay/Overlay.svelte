@@ -25,6 +25,8 @@
     let lastHit = "";
     let relaxTimer: ReturnType<typeof setTimeout> | undefined;
     const avatar = new SvgAvatar(stage);
+    // Dev builds only: try moods and expressions from devtools, e.g. yumeAvatar.setMood("sad", 1).
+    if (import.meta.env.DEV) (window as unknown as { yumeAvatar?: SvgAvatar }).yumeAvatar = avatar;
     const env = new MouthEnvelope();
     // Extra lip-sync delay for outputs that under-report latency (some Bluetooth headsets).
     // Set from devtools: localStorage.setItem("yume.lipsyncOffsetMs", "150")
@@ -35,6 +37,7 @@
         listening = s.listening;
         if (s.listening) avatar.setExpression("neutral");
       }),
+      on("session:mood", (m) => avatar.setMood(m.name, m.intensity)),
       on("session:speaking", (s) => {
         speaking = s.speaking;
         avatar.setSpeaking(s.speaking);
@@ -84,6 +87,7 @@
           const open = shape ? shape.open * (0.35 + 0.65 * loud) : loud;
           const form = shape ? 0.15 + shape.form * 0.6 : 0.3;
           for (const name of c.timeline.dueExpressions(heard)) {
+            if (c.applyTimed(name)) continue; // mood changes
             if (name === "ear_left" || name === "ear_right" || name === "ear_both") c.player.setEar(name.slice(4) as Ear);
             else avatar.setExpression(name);
           }

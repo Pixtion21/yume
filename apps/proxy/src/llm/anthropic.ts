@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { buildMessages, type LlmHandle, type LlmProvider, type LlmRequest } from "./provider";
+import { buildMessages, moodLine, type LlmHandle, type LlmProvider, type LlmRequest } from "./provider";
 
 export interface AnthropicLlmConfig {
   apiKey?: string;
@@ -37,6 +37,8 @@ export class AnthropicLlm implements LlmProvider {
       ...(this.cfg.fastMode ? { speed: "fast" as const } : {}),
       system: [
         { type: "text", text: this.cfg.systemPrompt, cache_control: { type: "ephemeral" } },
+        // After the cache breakpoint, so the persona prompt stays cached as her mood changes.
+        ...(moodLine(req.mood) ? [{ type: "text" as const, text: moodLine(req.mood)! }] : []),
       ],
       messages: buildMessages(req),
     });

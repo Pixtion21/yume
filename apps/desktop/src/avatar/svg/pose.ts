@@ -1,4 +1,5 @@
-import type { BlendedExpression } from "../expressions";
+import type { BlendedExpression, Effects, ExpressionName } from "../expressions";
+import type { MoodName } from "../../shared/mood";
 import { MOUTH_CENTER } from "./character";
 
 /**
@@ -17,6 +18,47 @@ export interface Mood {
 }
 
 export const ASMR_MOOD: Mood = { sleepy: 0.15, tilt: 5, blush: 0.35, idleSpeed: 0.6 };
+
+/** Her resting posture for each lasting mood, at full intensity. Calm is the ASMR default. */
+export const MOOD_POSES: Record<MoodName, Mood> = {
+  calm: ASMR_MOOD,
+  happy: { sleepy: 0.05, tilt: 7, blush: 0.45, idleSpeed: 0.85 },
+  excited: { sleepy: 0, tilt: 3, blush: 0.5, idleSpeed: 1.25 },
+  sad: { sleepy: 0.3, tilt: 2, blush: 0.2, idleSpeed: 0.45 },
+  sleepy: { sleepy: 0.45, tilt: 9, blush: 0.3, idleSpeed: 0.4 },
+  shy: { sleepy: 0.15, tilt: 8, blush: 0.8, idleSpeed: 0.6 },
+  worried: { sleepy: 0.05, tilt: 3, blush: 0.25, idleSpeed: 0.8 },
+};
+
+/** The face she relaxes back to in each mood (drawn at partial strength). */
+export const MOOD_FACE: Record<MoodName, ExpressionName> = {
+  calm: "neutral",
+  happy: "smile",
+  excited: "excited",
+  sad: "sad",
+  sleepy: "sleepy",
+  shy: "shy",
+  worried: "concerned",
+};
+
+/** Calm blended toward `name`'s posture by intensity 0..1. */
+export function moodPose(name: MoodName, intensity: number): Mood {
+  return lerpMood(ASMR_MOOD, MOOD_POSES[name], clamp(intensity, 0, 1));
+}
+
+export function lerpMood(a: Mood, b: Mood, t: number): Mood {
+  const l = (x: number, y: number) => x + (y - x) * t;
+  return { sleepy: l(a.sleepy, b.sleepy), tilt: l(a.tilt, b.tilt), blush: l(a.blush, b.blush), idleSpeed: l(a.idleSpeed, b.idleSpeed) };
+}
+
+/**
+ * How strongly her resting face and its drawn effects show for a mood intensity.
+ * The face stays subtle; effects like a tear only appear when the feeling is strong.
+ */
+export function restingWeights(intensity: number): { face: number; effects: number } {
+  const i = clamp(intensity, 0, 1);
+  return { face: i * 0.6, effects: clamp((i - 0.6) / 0.4, 0, 1) * 0.8 };
+}
 
 export interface PoseInput {
   timeSec: number;
@@ -52,6 +94,8 @@ export interface Pose {
   breathe: number;
   blush: number;
   mouthPath: string;
+  /** Drawn extras (tear, sparkle, sweat, anger), 0..1 each. */
+  effects: Effects;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -71,7 +115,9 @@ export function computePose(i: PoseInput): Pose {
   const sway = Math.sin(t * idle * 0.9) * 1.2 + Math.sin(t * idle * 0.37) * 0.8;
   const headTilt = mood.tilt + add("ParamAngleZ") * 0.8 + i.lookX * 3 + sway;
   // Looking down (shy) = positive y in screen space.
-  const headY = -add("ParamAngleY") * 0.5 - i.lookY * 2;
+  // Laughing and excitement add a quick little bounce.
+  const bounce = Math.abs(Math.sin(t * 9)) * expr.effects.bounce * 2.2;
+  const headY = -add("ParamAngleY") * 0.5 - i.lookY * 2 - bounce;
   const headX = i.lookX * 4;
 
   return {
@@ -91,6 +137,7 @@ export function computePose(i: PoseInput): Pose {
     breathe: Math.sin(t * idle * ((2 * Math.PI) / 4.2)),
     blush: clamp(Math.max(mood.blush, add("ParamTere"), add("ParamCheek")), 0, 1),
     mouthPath: mouthPath(i.mouthOpen, clamp(i.mouthForm + expr.mouthForm * 0.7, -1, 1)),
+    effects: expr.effects,
   };
 }
 

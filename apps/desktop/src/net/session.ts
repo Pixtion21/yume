@@ -4,6 +4,7 @@ import {
   FRAME_MIC,
   type ClientMessageInput,
   type HistoryMessage,
+  type MoodInput,
   type ServerMessage,
 } from "@whisper/protocol";
 
@@ -112,10 +113,10 @@ export class ProxySession {
   }
 
   /** Returns the new turn id, or null when not connected. */
-  say(text: string, history: HistoryMessage[]): number | null {
+  say(text: string, history: HistoryMessage[], mood?: MoodInput): number | null {
     if (!this.ready) return null;
     const turnId = this.nextTurnId++;
-    this.sendRaw({ type: "user_message", turnId, text, history });
+    this.sendRaw({ type: "user_message", turnId, text, history, mood });
     return turnId;
   }
 
@@ -129,8 +130,8 @@ export class ProxySession {
     if (this.ready && this.ws?.readyState === WebSocket.OPEN) this.ws.send(encodeAudioFrame(turnId, seq, pcm16, FRAME_MIC));
   }
 
-  voiceEnd(turnId: number, history: HistoryMessage[]): void {
-    if (this.ready) this.sendRaw({ type: "voice_end", turnId, history });
+  voiceEnd(turnId: number, history: HistoryMessage[], mood?: MoodInput): void {
+    if (this.ready) this.sendRaw({ type: "voice_end", turnId, history, mood });
   }
 
   cancel(turnId: number): void {

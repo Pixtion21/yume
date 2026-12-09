@@ -5,6 +5,8 @@ corner of your screen (or fills your phone's) and talks with you in a gentle, wh
 
 - Talk by typing, holding a hotkey (push-to-talk), or hands-free.
 - Lip-sync timed to each word, facial expressions, eyes that follow your cursor.
+- Moods that last: good news makes her happy, sad news makes her sad. Her face, posture and
+  voice follow her mood, the chat shows it, and it slowly fades back to calm.
 - Optional "whisper in one ear" on request (headphones).
 - Light and dark themes; start with Windows.
 - Android app: Yume on top, the chat below; hold 🎙 to talk or turn on hands-free in Settings.

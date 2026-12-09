@@ -22,6 +22,21 @@ export const HistoryMessage = z.object({
 });
 export type HistoryMessage = z.infer<typeof HistoryMessage>;
 
+/** Yume's lasting moods. "calm" is her default and what other moods fade back to. */
+export const MOODS = ["calm", "happy", "excited", "sad", "sleepy", "shy", "worried"] as const;
+export type MoodName = (typeof MOODS)[number];
+
+export function isMood(name: string): name is MoodName {
+  return (MOODS as readonly string[]).includes(name);
+}
+
+/** Her mood at the start of a turn, kept by the client (the proxy is stateless). */
+export const MoodInput = z.object({
+  name: z.enum(MOODS),
+  intensity: z.number().min(0).max(1),
+});
+export type MoodInput = z.infer<typeof MoodInput>;
+
 export const ClientMessage = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("hello"),
@@ -33,12 +48,14 @@ export const ClientMessage = z.discriminatedUnion("type", [
     turnId: TurnId,
     text: z.string().trim().min(1).max(2_000),
     history: z.array(HistoryMessage).max(40).default([]),
+    mood: MoodInput.optional(),
   }),
   /** End of a spoken message whose audio was sent as mic frames with this turnId. */
   z.object({
     type: z.literal("voice_end"),
     turnId: TurnId,
     history: z.array(HistoryMessage).max(40).default([]),
+    mood: MoodInput.optional(),
   }),
   z.object({
     type: z.literal("cancel"),
@@ -79,6 +96,10 @@ export type ServerMessage =
   | { type: "text_delta"; turnId: number; text: string }
   /** What the user said in a voice turn; empty text means nothing was heard (no reply follows). */
   | { type: "transcript"; turnId: number; text: string }
+  /**
+   * Timed avatar event at a character offset in the reply: an expression name,
+   * "ear_left|right|both", or "mood_<MoodName>" (her lasting mood changes there).
+   */
   | { type: "expression"; turnId: number; name: string; atChar: number }
   | ({ type: "alignment"; turnId: number; seq: number } & Alignment)
   | {

@@ -1,8 +1,20 @@
-import type { HistoryMessage } from "@whisper/protocol";
+import type { HistoryMessage, MoodInput } from "@whisper/protocol";
 
 export interface LlmRequest {
   history: HistoryMessage[];
   text: string;
+  /** Yume's current mood, told to the model so her tone matches. */
+  mood?: MoodInput;
+}
+
+/**
+ * One short system line describing her mood, or null when she's simply calm
+ * (the persona prompt already describes that).
+ */
+export function moodLine(mood: MoodInput | undefined): string | null {
+  if (!mood || mood.name === "calm" || mood.intensity < 0.25) return null;
+  const strength = mood.intensity >= 0.75 ? "strongly" : mood.intensity >= 0.45 ? "" : "a little";
+  return `Right now you feel ${strength ? strength + " " : ""}${mood.name}. Let it gently colour your tone; don't announce it.`;
 }
 
 export interface LlmResult {

@@ -1,6 +1,7 @@
 import {
   encodeAudioFrame,
   type HistoryMessage,
+  type MoodInput,
   type ServerMessage,
   type TurnEndReason,
   type TurnTimings,
@@ -65,7 +66,7 @@ export class Turn {
     return this.finished;
   }
 
-  async run(input: { text: string; history: HistoryMessage[] }): Promise<void> {
+  async run(input: { text: string; history: HistoryMessage[]; mood?: MoodInput }): Promise<void> {
     let ttsDone!: () => void;
     let ttsFailed!: (e: Error) => void;
     const ttsFinished = new Promise<void>((res, rej) => {
@@ -84,7 +85,7 @@ export class Turn {
       },
       onDone: () => ttsDone(),
       onError: (e) => ttsFailed(e),
-    });
+    }, { mood: input.mood });
 
     let llmResult: LlmResult;
     try {

@@ -4,7 +4,9 @@ import {
   CHARACTER_BOUNDS, CHARACTER_SVG, ELBOW, EYE_CLOSED, EYE_CLOSED_SMILE, FACE_CENTER, HEAD_PIVOT,
   PONYTAIL_PIVOT, SHOULDER, VIEWBOX, WRIST, eyeLid, eyeLowLid,
 } from "./character";
-import { ASMR_MOOD, armPose, computePose, gestureTarget, type Mood } from "./pose";
+import { ASMR_MOOD, armPose, computePose, gestureTarget, lerpMood, MOOD_FACE, moodPose, restingWeights, type Mood } from "./pose";
+import type { MoodName } from "../../shared/mood";
+import { ANGER_AT, SPARKLES_AT, SWEAT_AT, TEAR_AT } from "./character";
 
 const IDLE_FPS = 24;
 const SPEAKING_FPS = 60;
@@ -34,11 +36,11 @@ export class SvgAvatar implements AvatarAdapter {
   /** 0 = hands resting together, 1 = her hand raised in a talking gesture (smoothed). */
   private armLift = 0;
   private readonly written = new Map<string, string>();
+  /** Resting posture now, easing toward moodTarget. */
+  private mood: Mood = ASMR_MOOD;
+  private moodTarget: Mood = ASMR_MOOD;
 
-  constructor(
-    private readonly container: HTMLElement,
-    private readonly mood: Mood = ASMR_MOOD,
-  ) {
+  constructor(private readonly container: HTMLElement) {
     container.innerHTML = CHARACTER_SVG;
     this.svg = container.querySelector("svg")!;
     const ids = [
@@ -46,6 +48,8 @@ export class SvgAvatar implements AvatarAdapter {
       "eyeOpenL", "eyeOpenR", "eyeClosedL", "eyeClosedR", "irisL", "irisR", "browL", "browR",
       "lidL", "lidR", "lowLidL", "lowLidR", "lowLashL", "lowLashR",
       "ponytail", "armL", "armR", "forearmL", "forearmR", "handL", "handR", "lashL", "lashR", "lidShadowL", "lidShadowR",
+      "fxTear", "fxTearDrop", "fxSweat", "fxSweatDrop", "fxAnger", "fxAngerMark", "fxSparkle",
+      ...SPARKLES_AT.map((_, i) => `fxSpark${i}`),
     ];
     this.el = Object.fromEntries(ids.map((id) => [id, this.svg.getElementById(id) as SVGElement]));
     this.raf = requestAnimationFrame(this.frame);
@@ -58,6 +62,13 @@ export class SvgAvatar implements AvatarAdapter {
 
   setExpression(name: string): void {
     if (isExpression(name)) this.expr.set(name, performance.now());
+  }
+
+  /** Her lasting mood: sets the resting posture and the face she relaxes back to. */
+  setMood(name: MoodName, intensity: number): void {
+    this.moodTarget = moodPose(name, intensity);
+    const w = restingWeights(intensity);
+    this.expr.setResting(MOOD_FACE[name], w.face, performance.now(), w.effects);
   }
 
   relaxExpression(): void {
@@ -131,6 +142,9 @@ export class SvgAvatar implements AvatarAdapter {
     this.look.x += (target.x - this.look.x) * k;
     this.look.y += (target.y - this.look.y) * k;
 
+    // Moods change posture slowly (about 1.5 s), unlike expressions.
+    this.mood = lerpMood(this.mood, this.moodTarget, 1 - Math.exp(-dt * 2));
+
     const timeSec = (now - this.start) / 1000;
     const pose = computePose({
       timeSec,
@@ -188,7 +202,31 @@ export class SvgAvatar implements AvatarAdapter {
       this.set(`iris${side}`, "transform", `translate(${f(ix)} ${f(pose.irisY)}) scale(${f(pose.irisScale, 3)})`);
       this.set(`brow${side}`, "transform", `translate(0 ${f(pose.browY)}) rotate(${f(pose.browAngle)})`);
     }
+    this.effects(pose.effects, timeSec);
   };
+
+  /** Tear, sweat drop, anger mark and sparkles: fade with their weights, with a little motion. */
+  private effects(fx: { tear: number; sweat: number; anger: number; sparkle: number }, t: number): void {
+    const show = (id: string, w: number) => {
+      this.set(id, "visibility", w > 0.02 ? "visible" : "hidden");
+      this.set(id, "opacity", f(Math.min(1, w), 2));
+    };
+    // The tear slides down the cheek, fading at the bottom, then starts again.
+    const p = (t % 2.4) / 2.4;
+    show("fxTear", fx.tear * (p < 0.8 ? 1 : (1 - p) / 0.2));
+    if (fx.tear > 0.02) this.set("fxTearDrop", "transform", `translate(${TEAR_X} ${f(TEAR_Y + p * 16)})`);
+    show("fxSweat", fx.sweat);
+    if (fx.sweat > 0.02) this.set("fxSweatDrop", "transform", `translate(${SWEAT_X} ${f(SWEAT_Y + Math.sin(t * 2) * 1.2)}) rotate(-12)`);
+    show("fxAnger", fx.anger);
+    if (fx.anger > 0.02) this.set("fxAngerMark", "transform", `translate(${ANGER_X} ${ANGER_Y}) scale(${f(1 + Math.max(0, Math.sin(t * 6)) * 0.18, 3)})`);
+    show("fxSparkle", fx.sparkle);
+    if (fx.sparkle > 0.02) {
+      SPARKLES_AT.forEach((s, i) => {
+        const k = 0.6 + 0.4 * Math.abs(Math.sin(t * 3 + i * 1.7));
+        this.set(`fxSpark${i}`, "transform", `translate(${s.x} ${s.y}) scale(${f(k, 3)}) rotate(${f(t * 20 + i * 30)})`);
+      });
+    }
+  }
 
   /** 1 = open, dipping to 0 for ~150 ms every few seconds (less often when sleepy). */
   private blink(now: number): number {
@@ -217,3 +255,7 @@ export class SvgAvatar implements AvatarAdapter {
 function f(v: number, digits = 2): string {
   return v.toFixed(digits);
 }
+
+const { x: TEAR_X, y: TEAR_Y } = TEAR_AT;
+const { x: SWEAT_X, y: SWEAT_Y } = SWEAT_AT;
+const { x: ANGER_X, y: ANGER_Y } = ANGER_AT;

@@ -1,4 +1,4 @@
-import type { Alignment } from "@whisper/protocol";
+import type { Alignment, MoodInput } from "@whisper/protocol";
 
 export interface TtsCallbacks {
   /** PCM16LE mono at the configured sample rate, plus optional char timings for this chunk. */
@@ -17,8 +17,13 @@ export interface TtsSession {
   abort(): void;
 }
 
+export interface TtsOpenOptions {
+  /** Yume's mood at the start of the turn; shapes the voice settings. */
+  mood?: MoodInput;
+}
+
 export interface TtsProvider {
   readonly sampleRate: number;
   /** Opens the upstream connection right away so it is warm by the time text arrives. */
-  open(cb: TtsCallbacks): TtsSession;
+  open(cb: TtsCallbacks, opts?: TtsOpenOptions): TtsSession;
 }

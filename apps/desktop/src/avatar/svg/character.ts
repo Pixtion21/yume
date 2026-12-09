@@ -243,6 +243,25 @@ function sparkle(cx: number, cy: number, r: number): string {
   return `M ${cx} ${cy - r} L ${f(cx + s)} ${f(cy - s)} L ${cx + r} ${cy} L ${f(cx + s)} ${f(cy + s)} L ${cx} ${cy + r} L ${f(cx - s)} ${f(cy + s)} L ${cx - r} ${cy} L ${f(cx - s)} ${f(cy - s)} Z`;
 }
 
+// ---------------------------------------------------------------- emotion effects
+
+/** Where each effect sits on the head (viewBox units). */
+export const TEAR_AT = { x: 116, y: 211 };
+export const SWEAT_AT = { x: 197, y: 150 };
+export const ANGER_AT = { x: 188, y: 122 };
+export const SPARKLES_AT = [
+  { x: 92, y: 128, r: 7 },
+  { x: 212, y: 108, r: 5.5 },
+  { x: 222, y: 172, r: 4.5 },
+];
+
+/** A water drop pointing up, with a small highlight; `k` scales it. */
+function drop(k: number, fill: string, line: string): string {
+  const p = (x: number, y: number) => `${f(x * k)} ${f(y * k)}`;
+  return `<path d="M ${p(0, -6)} C ${p(3, -1)} ${p(5, 2)} ${p(5, 4.5)} C ${p(5, 8)} ${p(-5, 8)} ${p(-5, 4.5)} C ${p(-5, 2)} ${p(-3, -1)} ${p(0, -6)} Z" fill="${fill}" stroke="${line}" stroke-width=".9"/>
+    <path d="M ${p(-2.2, 2.5)} Q ${p(-2.4, 5)} ${p(-0.6, 6)}" stroke="#fff" stroke-width="${f(1.1 * k)}" fill="none" stroke-linecap="round" opacity=".85"/>`;
+}
+
 // ---------------------------------------------------------------- arms
 
 /** Joint positions for the left arm (viewer's left); the right arm is mirrored. */
@@ -500,6 +519,22 @@ export const CHARACTER_SVG = `
 
       <g transform="translate(126 176)"><path id="browL" d="M -18 3.5 Q -6 -5.5 15 -1.5 Q -5 -2.2 -18 3.5 Z" fill="#45384f" stroke="#45384f" stroke-width=".6" stroke-linejoin="round" opacity=".85"/></g>
       <g transform="translate(174 176) scale(-1 1)"><path id="browR" d="M -18 3.5 Q -6 -5.5 15 -1.5 Q -5 -2.2 -18 3.5 Z" fill="#45384f" stroke="#45384f" stroke-width=".6" stroke-linejoin="round" opacity=".85"/></g>
+
+      <!-- Emotion effects: hidden until an expression or mood fades them in. -->
+      <g id="fxTear" opacity="0" visibility="hidden">
+        <g id="fxTearDrop" transform="translate(${TEAR_AT.x} ${TEAR_AT.y})">${drop(0.75, "#cfeaff", "#86b8e2")}</g>
+      </g>
+      <g id="fxSweat" opacity="0" visibility="hidden">
+        <g id="fxSweatDrop" transform="translate(${SWEAT_AT.x} ${SWEAT_AT.y}) rotate(-12)">${drop(1.25, "#d9efff", "#8cbfe6")}</g>
+      </g>
+      <g id="fxAnger" opacity="0" visibility="hidden">
+        <g id="fxAngerMark" transform="translate(${ANGER_AT.x} ${ANGER_AT.y})">
+          <path d="M -7 -2.5 Q -2.5 -2.5 -2.5 -7 M 2.5 -7 Q 2.5 -2.5 7 -2.5 M 7 2.5 Q 2.5 2.5 2.5 7 M -2.5 7 Q -2.5 2.5 -7 2.5" stroke="#e0505e" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        </g>
+      </g>
+      <g id="fxSparkle" opacity="0" visibility="hidden">
+        ${SPARKLES_AT.map((p, i) => `<g id="fxSpark${i}" transform="translate(${p.x} ${p.y})"><path d="${sparkle(0, 0, p.r)}" fill="#fff6c9" stroke="#e2b64a" stroke-width=".8" stroke-linejoin="round"/></g>`).join("\n        ")}
+      </g>
     </g>
   </g>
 </svg>`;
