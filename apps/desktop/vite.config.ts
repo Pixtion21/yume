@@ -2,7 +2,8 @@ import { defineConfig } from "vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { fileURLToPath } from "node:url";
 
-// Tauri expects a fixed dev port; both windows are separate pages of one Vite app.
+// Tauri expects a fixed dev port. Desktop windows are separate pages of one Vite app;
+// phones use mobile.html, which shows both.
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
@@ -14,6 +15,7 @@ export default defineConfig({
       input: {
         overlay: fileURLToPath(new URL("./overlay.html", import.meta.url)),
         chat: fileURLToPath(new URL("./chat.html", import.meta.url)),
+        mobile: fileURLToPath(new URL("./mobile.html", import.meta.url)),
       },
     },
   },

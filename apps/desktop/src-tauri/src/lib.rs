@@ -1,13 +1,19 @@
+#[cfg(desktop)]
 mod autostart;
+#[cfg(desktop)]
 mod cursor;
+#[cfg(desktop)]
 mod hotkey;
 mod secure_store;
+#[cfg(desktop)]
 mod tray;
+#[cfg(desktop)]
 mod windows;
 
-use tauri::WindowEvent;
-
+#[cfg(desktop)]
 pub fn run() {
+    use tauri::WindowEvent;
+
     tauri::Builder::default()
         .plugin(hotkey::plugin())
         .plugin(autostart::plugin())
@@ -37,6 +43,20 @@ pub fn run() {
                 }
             }
         })
+        .run(tauri::generate_context!())
+        .expect("error while running Yume");
+}
+
+/// Phones get one full-screen window (mobile.html): avatar on top, chat below.
+#[cfg(mobile)]
+#[tauri::mobile_entry_point]
+pub fn run() {
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            secure_store::get_client_token,
+            secure_store::set_client_token,
+            secure_store::clear_client_token,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Yume");
 }

@@ -1,8 +1,8 @@
 # Yume Privacy Policy
 
-_Effective December 6, 2026_
+_Effective December 8, 2026_
 
-Yume is a desktop companion app for Windows. This policy explains what information the app
+Yume is a companion app for Windows and Android. This policy explains what information the app
 handles, where it goes, and what is kept. In short: Yume only sends what you say to it, only
 to Yume's server (or your own, if you choose one), and does not keep your conversations.
 
@@ -55,8 +55,9 @@ for advertising.
 
 ## What is kept, and for how long
 
-- **On your PC:** your settings (server address, volume, hotkey, theme and similar) in the
-  app's local storage, and the client token in Windows Credential Manager. Conversations are
+- **On your device:** your settings (server address, volume, hotkey, theme and similar) in the
+  app's local storage, and any client token you enter: in Windows Credential Manager on a PC,
+  or in the app's private storage on Android (other apps can't read it). Conversations are
   held in memory only and are gone when you quit Yume.
 - **On the Yume server:** nothing about the content of your conversations. Its logs record
   events such as connection times, how long speech recognition took and how much audio was
@@ -72,7 +73,8 @@ for advertising.
 - Quit Yume to erase the conversation from memory.
 - Delete the client token in Windows Credential Manager (Windows Credentials, entry
   `dev.whisper.yume`). Settings are kept in `%LOCALAPPDATA%\dev.whisper.yume`; deleting that
-  folder resets them.
+  folder resets them. On Android, **Settings → Apps → Yume → Storage → Clear storage** removes
+  both the token and the settings, and uninstalling Yume removes everything it stored.
 - Ask Yume's developer (or whoever runs your own server) about data its host keeps.
 
 ## Children
@@ -83,7 +85,8 @@ from them.
 ## Security
 
 The app never holds Groq, ElevenLabs or Anthropic API keys; they stay on the server. A
-client token you enter is kept in Windows Credential Manager rather than in a file; release
+client token you enter is kept in Windows Credential Manager (or Android's private app
+storage) rather than in a shared file; release
 builds also carry a shared token that only works with Yume's own server. No method of
 sending data over the internet is completely secure, so avoid telling Yume anything you
 would not want a third-party service to process.

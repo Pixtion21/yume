@@ -4,6 +4,7 @@
   import { on, send, type ChatLine, type ConnectionState } from "../shared/events";
   import { BUILT_IN_CLIENT_TOKEN, DEFAULT_PROXY_URL, HOSTED_PROXY_URL, HOTKEYS, loadSettings, normalizeProxyUrl, saveSettings, type Settings } from "../shared/settings";
   import { applyTheme } from "../shared/theme";
+  import { MOBILE } from "../shared/platform";
 
   let lines = $state<ChatLine[]>([]);
   let status = $state<ConnectionState>("connecting");
@@ -22,6 +23,9 @@
   let proxyError = $state<string | null>(null);
   let autostart = $state(false);
   let settingsNote = $state<string | null>(null);
+  /** Phones have no tray menu, so hands-free is switched on here. */
+  let handsFreeOn = $state(false);
+  const device = MOBILE ? "phone" : "PC";
   applyTheme(loadSettings().theme); // before first paint, to avoid a light flash
   let list: HTMLElement | undefined = $state();
 
@@ -51,7 +55,7 @@
       }),
     ];
     void send("chat:sync", null); // the overlay may have started first
-    invoke<boolean>("get_autostart").then((v) => (autostart = v)).catch(() => {});
+    if (!MOBILE) invoke<boolean>("get_autostart").then((v) => (autostart = v)).catch(() => {});
     return () => unlisten.forEach((u) => void u.then((f) => f()));
   });
 
@@ -110,6 +114,11 @@
     settingsNote = "Connecting to the new server…";
   }
 
+  function toggleHandsFree(e: Event) {
+    handsFreeOn = (e.currentTarget as HTMLInputElement).checked;
+    void send("tray:handsfree", handsFreeOn);
+  }
+
   async function toggleAutostart(e: Event) {
     const enabled = (e.currentTarget as HTMLInputElement).checked;
     try {
@@ -166,7 +175,7 @@
         {:else}
           Paste one of the <code>DEV_CLIENT_TOKENS</code> set on your server.
         {/if}
-        It's stored in Windows Credential Manager, not in a file.
+        {MOBILE ? "It's kept in Yume's private storage on this phone." : "It's stored in Windows Credential Manager, not in a file."}
       </p>
       <div class="row">
         <input id="token" type="password" bind:value={tokenDraft} autocomplete="off" placeholder="Token" />
@@ -194,14 +203,16 @@
       <input id="vol" type="range" min="0" max="1" step="0.05" value={settings.volume}
         oninput={(e) => applySettings({ volume: Number((e.currentTarget as HTMLInputElement).value) })} />
 
-      <div class="grid">
-        <div>
-          <label for="hotkey">Push-to-talk key</label>
-          <select id="hotkey" value={settings.hotkey}
-            onchange={(e) => applySettings({ hotkey: (e.currentTarget as HTMLSelectElement).value })}>
-            {#each HOTKEYS as k (k)}<option value={k}>{k}</option>{/each}
-          </select>
-        </div>
+      <div class="grid" class:single={MOBILE}>
+        {#if !MOBILE}
+          <div>
+            <label for="hotkey">Push-to-talk key</label>
+            <select id="hotkey" value={settings.hotkey}
+              onchange={(e) => applySettings({ hotkey: (e.currentTarget as HTMLSelectElement).value })}>
+              {#each HOTKEYS as k (k)}<option value={k}>{k}</option>{/each}
+            </select>
+          </div>
+        {/if}
         <div>
           <label for="sens">Hands-free sensitivity</label>
           <select id="sens" value={settings.sensitivity}
@@ -217,13 +228,17 @@
         <label for="theme">Theme</label>
         <select id="theme" value={settings.theme}
           onchange={(e) => applySettings({ theme: (e.currentTarget as HTMLSelectElement).value as Settings["theme"] })}>
-          <option value="system">Match Windows</option>
+          <option value="system">{MOBILE ? "Match phone" : "Match Windows"}</option>
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
       </div>
 
-      <label class="check"><input type="checkbox" checked={autostart} onchange={toggleAutostart} /> Start Yume when I sign in to Windows</label>
+      {#if MOBILE}
+        <label class="check"><input type="checkbox" checked={handsFreeOn} onchange={toggleHandsFree} /> Hands-free: listen for my voice while the app is open</label>
+      {:else}
+        <label class="check"><input type="checkbox" checked={autostart} onchange={toggleAutostart} /> Start Yume when I sign in to Windows</label>
+      {/if}
       {#if settingsNote}<p class="hint">{settingsNote}</p>{/if}
       <p class="credits">
         Avatar: original Yume artwork.<br />
@@ -233,7 +248,7 @@
       <details class="privacy">
         <summary>Privacy policy</summary>
         <p>
-          <strong>What leaves this PC.</strong> Your typed messages, your voice (only while
+          <strong>What leaves this {device}.</strong> Your typed messages, your voice (only while
           push-to-talk is held, or after hands-free mode hears you speak) and the recent
           conversation go to Yume's server (run by Yume's developer and hosted on Render), or to
           your own server if you set one above.
@@ -245,8 +260,8 @@
           elevenlabs.io/privacy-policy.
         </p>
         <p>
-          <strong>What is kept.</strong> On this PC: your settings, and the client token in Windows
-          Credential Manager. Conversations stay in memory and are gone when you quit. The server
+          <strong>What is kept.</strong> On this {device}: your settings, and the client token
+          {MOBILE ? "in Yume's private app storage" : "in Windows Credential Manager"}. Conversations stay in memory and are gone when you quit. The server
           logs timings and sizes, never what was said.
         </p>
         <p>
@@ -279,14 +294,14 @@
       bind:value={draft}
       onkeydown={onKey}
       rows="2"
-      placeholder={status === "ready" ? "Talk to Yume…  (Enter to send · hold Ctrl+Shift+Space to speak)" : statusLabel[status]}
+      placeholder={status !== "ready" ? statusLabel[status] : MOBILE ? "Talk to Yume…  (hold 🎙 to speak)" : `Talk to Yume…  (Enter to send · hold ${settings.hotkey} to speak)`}
       disabled={status !== "ready"}
     ></textarea>
     <button
       type="button"
       class="mic"
       class:on={listening}
-      title="Hold to talk (or hold Ctrl+Shift+Space anywhere)"
+      title={MOBILE ? "Hold to talk" : `Hold to talk (or hold ${settings.hotkey} anywhere)`}
       aria-label="Hold to talk"
       disabled={status !== "ready"}
       onpointerdown={micDown}
@@ -346,8 +361,9 @@
     color-scheme: dark;
   }
 
-  .settings { display: grid; gap: 8px; }
+  .settings { display: grid; gap: 8px; overflow-y: auto; min-height: 0; flex-shrink: 1; }
   .settings .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .settings .grid.single { grid-template-columns: 1fr; }
   .settings select,
   .settings input[type="range"] { width: 100%; }
   .settings .check { display: flex; align-items: center; gap: 8px; font-weight: normal; }

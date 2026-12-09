@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal permissions for the avatar and chat windows. No shell or file system access.",
-  "windows": ["overlay", "chat"],
+  "description": "Minimal permissions for the avatar and chat windows and the single phone window. No shell or file system access.",
+  "windows": ["overlay", "chat", "main"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

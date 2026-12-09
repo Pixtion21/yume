@@ -15,6 +15,9 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
+
+# Desktop only: Android has no tray, global hotkeys, autostart or Credential Manager.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 keyring = { version = "3", features = ["windows-native"] }
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-autostart = "2"

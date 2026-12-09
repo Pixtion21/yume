@@ -1,17 +1,18 @@
 # Yume
 
-A soft-spoken desktop companion for Windows: an animated character who lives in the
-corner of your screen and talks with you in a gentle, whispered voice.
+A soft-spoken companion for Windows and Android: an animated character who lives in the
+corner of your screen (or fills your phone's) and talks with you in a gentle, whispered voice.
 
 - Talk by typing, holding a hotkey (push-to-talk), or hands-free.
 - Lip-sync timed to each word, facial expressions, eyes that follow your cursor.
 - Optional "whisper in one ear" on request (headphones).
 - Light and dark themes; start with Windows.
+- Android app: Yume on top, the chat below; hold 🎙 to talk or turn on hands-free in Settings.
 
 ## How it fits together
 
 ```
-Yume app (Windows)  ──WebSocket──▶  Yume server  ──▶  Groq (speech-to-text, replies)
+Yume app (Windows/Android) ──WebSocket──▶  Yume server  ──▶  Groq (speech-to-text, replies)
   avatar, audio, mic                (holds keys)   ──▶  ElevenLabs (voice)
 ```
 
@@ -21,7 +22,9 @@ your own (free on Render, or on your own PC) and enter it in Settings.
 
 ## Get started
 
-1. **Install the app** from the [Releases](../../releases) page.
+1. **Install the app** from the [Releases](../../releases) page: `Yume_…_x64-setup.exe` for
+   Windows, or `Yume_…_android.apk` on an Android phone (allow "Install unknown apps" for your
+   browser or file manager when asked).
 2. Open Yume. The server address and a client token are built in, so there is nothing to set up.
 
 To run your own server instead, follow [docs/DEPLOY.md](docs/DEPLOY.md) (free Render plan;
@@ -36,6 +39,16 @@ Requires Node 22+, Rust, and the Visual Studio C++ build tools.
 npm install
 npm run build -w apps/desktop
 ```
+
+Android (needs Android Studio, its SDK, and NDK r27):
+
+```
+cd apps/desktop
+npx tauri android build --apk --target aarch64
+```
+
+Release APKs are signed with the key named in `apps/desktop/src-tauri/gen/android/keystore.properties`
+(not committed). Keep that keystore safe: updates must be signed with the same key.
 
 Local development: copy `apps/proxy/.env.example` to `apps/proxy/.env`, fill in your keys, then
 run `npm run dev -w apps/proxy` and `npm run dev -w apps/desktop`.

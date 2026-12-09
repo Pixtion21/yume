@@ -10,6 +10,9 @@
   import { SvgAvatar } from "../avatar/svg/SvgAvatar";
   import type { Rect } from "../avatar/AvatarAdapter";
 
+  /** Inside the phone screen rather than its own see-through window. */
+  let { embedded = false }: { embedded?: boolean } = $props();
+
   let stage: HTMLDivElement;
   let speaking = $state(false);
   let listening = $state(false);
@@ -42,6 +45,7 @@
     ];
 
     const pushHitRegion = () => {
+      if (embedded) return; // no click-through window to manage
       const r: Rect | null = avatar.hitRect();
       const key = r ? [r.x, r.y, r.width, r.height].map(Math.round).join(",") : "none";
       if (key === lastHit) return;
@@ -49,6 +53,12 @@
       void invoke("set_hit_region", { region: r }).catch(() => {});
     };
     requestAnimationFrame(pushHitRegion);
+
+    // On a phone there's no cursor: her eyes follow your finger instead.
+    const onPointer = (e: PointerEvent) => {
+      avatar.lookAt(e.clientX, e.clientY);
+    };
+    if (embedded) window.addEventListener("pointerdown", onPointer);
 
     const onResize = () => setTimeout(pushHitRegion, 50);
     window.addEventListener("resize", onResize);
@@ -87,6 +97,7 @@
       cancelAnimationFrame(raf);
       clearTimeout(relaxTimer);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("pointerdown", onPointer);
       document.removeEventListener("visibilitychange", onVisibility);
       avatar.destroy();
       convo?.session.close();
@@ -95,6 +106,7 @@
   });
 
   function drag(e: MouseEvent) {
+    if (embedded) return;
     if (e.button === 0 && e.detail === 1) void getCurrentWindow().startDragging();
   }
 </script>
@@ -103,9 +115,10 @@
 <div
   class="avatar"
   class:speaking
+  class:embedded
   onmousedown={drag}
-  ondblclick={() => void invoke("open_chat")}
-  title="Drag to move · double-click to chat"
+  ondblclick={() => embedded || void invoke("open_chat")}
+  title={embedded ? undefined : "Drag to move · double-click to chat"}
 >
   <div class="stage" bind:this={stage}></div>
   <span class="dot {status}" class:listening title={listening ? "listening" : (error ?? status)}></span>
@@ -116,6 +129,13 @@
     position: fixed;
     inset: 0;
     cursor: grab;
+  }
+  .avatar.embedded {
+    position: absolute;
+    cursor: default;
+  }
+  .avatar.embedded .dot {
+    display: none; /* the chat header shows the status on phones */
   }
   .stage {
     position: absolute;

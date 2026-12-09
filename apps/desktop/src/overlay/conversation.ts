@@ -6,6 +6,7 @@ import { on, send, type ChatLine, type ConnectionState } from "../shared/events"
 import { SpeechTimeline } from "./speech-timeline";
 import { VoiceInput } from "../voice/voice-input";
 import { loadSettings, pickClientToken, SENSITIVITY_RATIO, type Settings } from "../shared/settings";
+import { MOBILE } from "../shared/platform";
 
 const HISTORY_LINES = 20;
 
@@ -73,7 +74,7 @@ export class Conversation {
       player.setVolume(s.volume);
       voice.setSensitivityRatio(SENSITIVITY_RATIO[s.sensitivity]);
       c.session.setUrl(s.proxyUrl);
-      invoke("set_ptt_hotkey", { hotkey: s.hotkey }).catch((e: unknown) =>
+      if (!MOBILE) invoke("set_ptt_hotkey", { hotkey: s.hotkey }).catch((e: unknown) =>
         c.addLine({ turnId: -Date.now(), role: "assistant", text: String(e), status: "error" }),
       );
     };
