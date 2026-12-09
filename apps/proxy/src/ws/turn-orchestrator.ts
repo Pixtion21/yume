@@ -1,3 +1,4 @@
+import { speechText } from "../pipeline/speech-text";
 import {
   encodeAudioFrame,
   type HistoryMessage,
@@ -158,7 +159,7 @@ export class Turn {
     this.ttsChars += chunk.length;
     this.spokenText += (this.spokenText ? " " : "") + chunk;
     // Flush the first chunk so audio starts without waiting for ElevenLabs' own buffer to fill.
-    this.tts!.send(chunk, { flush: first });
+    this.tts!.send(speechText(chunk), { flush: first });
   }
 
   private mark(key: Exclude<keyof TurnTimings, "totalMs">): void {
